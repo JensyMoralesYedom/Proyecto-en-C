@@ -80,6 +80,7 @@ int debeEliminarse(const struct Nodo *nodo, float promedio);
 int eliminarInferiores(struct Nodo **cabeza, float promedio);
 int liberarLista(struct Nodo **cabeza);
 int esNodoResumen(const struct Nodo *nodo);
+int existeSucursal(const struct Nodo *cabeza, int sucursal);
 
 /* ---------- Prototipos: presentacion ---------- */
 void mostrarPortada(void);
@@ -380,8 +381,15 @@ static int leerSucursal(struct Nodo **lista, const char *preguntaProvincia) {
     if (provincia == 0) {
         return 0;
     }
-    if (!leerEntero("N" UU "mero de sucursal", 1, 1000000, &sucursal)) {
-        return 0;
+    while (1) {
+        if (!leerEntero("N" UU "mero de sucursal", 1, 1000000, &sucursal)) {
+            return 0;
+        }
+        if (existeSucursal(*lista, sucursal)) {
+            mensaje(C_ROJO, "! El n" UU "mero de sucursal %d ya existe. No se puede repetir.", sucursal);
+            continue;
+        }
+        break;
     }
     if (!leerReal("Recaudaci" OO "n mensual (millones de pesos)", &recaudacion)) {
         return 0;
@@ -686,6 +694,18 @@ int esNodoResumen(const struct Nodo *nodo) {
             nodo->sucursal == CODIGO_RESUMEN_SUCURSAL);
 }
 
+int existeSucursal(const struct Nodo *cabeza, int sucursal) {
+    const struct Nodo *actual = cabeza;
+
+    while (actual != NULL) {
+        if (!esNodoResumen(actual) && actual->sucursal == sucursal) {
+            return 1;
+        }
+        actual = actual->siguiente;
+    }
+    return 0;
+}
+
 struct Nodo *crearNodo(int provincia, int sucursal, float recaudacion) {
     struct Nodo *nuevo = (struct Nodo *)malloc(sizeof(struct Nodo));
     if (nuevo == NULL) {
@@ -700,10 +720,16 @@ struct Nodo *crearNodo(int provincia, int sucursal, float recaudacion) {
 }
 
 /* Inserta ordenando por provincia y luego por sucursal.
-   Nunca inserta despues del nodo de resumen. */
+   Nunca inserta despues del nodo de resumen ni repite numero de sucursal. */
 void insertarOrdenado(struct Nodo **cabeza, int provincia, int sucursal, float recaudacion) {
-    struct Nodo *nuevo = crearNodo(provincia, sucursal, recaudacion);
+    struct Nodo *nuevo;
     struct Nodo *actual;
+
+    if (existeSucursal(*cabeza, sucursal)) {
+        return;
+    }
+
+    nuevo = crearNodo(provincia, sucursal, recaudacion);
 
     if (*cabeza == NULL || esNodoResumen(*cabeza) ||
         provincia < (*cabeza)->provincia ||
